@@ -101,7 +101,7 @@ This tool provides automated assessment capabilities but does not replace profes
 2. **Type:** `Start a Google Workspace audit for yourdomain.com`
 3. **Select frameworks** when prompted (CMMC, HIPAA, NIST 800-171, etc.)
 4. **Answer** the business context questions
-5. **AI will run 19 checks** across 5 phases with Q&A after each
+5. **AI will run 26 checks** across 5 phases with Q&A after each
 6. **Provide screenshots** when asked for manual verification items
 7. **Get your comprehensive report** with compliance scores per framework
 
@@ -300,12 +300,12 @@ Checks include a `data_source` field indicating where data was retrieved from:
     - Licensing: Enterprise editions required
 
 ### Report Generation
-19. **Comprehensive Report Generator**
-    - Aggregates all findings by control area
-    - Calculates compliance score
-    - Prioritizes recommendations by risk level
-    - Includes MSP value summary
-    - Incorporates Q&A context from interactive sessions
+**Comprehensive Report Generator**
+- Aggregates all findings by control area
+- Calculates compliance score per framework
+- Prioritizes recommendations by risk level
+- Includes MSP value summary
+- Incorporates Q&A context from interactive sessions
 
 ## Architecture
 
@@ -471,14 +471,15 @@ https://www.googleapis.com/auth/admin.directory.user.readonly,https://www.google
 
 **Note for v2.0 upgrade:** If upgrading from v1.x, you must add the new `cloud-identity.policies.readonly` scope to your existing domain-wide delegation configuration.
 
-### Step 5: Get the Server Code
+### Step 5: Get the Server Code and Configure Admin Email
 Download `server.js` from this repository and put it in `~/workspace-compliance-audit/`
 
-**IMPORTANT:** Open `server.js` and find this line (around line 31):
-```javascript
-subject: 'YOUR-ADMIN-EMAIL@yourdomain.com'
+**IMPORTANT:** Create a `.env` file in the project directory with your admin email:
+```bash
+echo "GOOGLE_WORKSPACE_ADMIN_EMAIL=your-admin@yourdomain.com" > ~/workspace-compliance-audit/.env
+chmod 600 ~/workspace-compliance-audit/.env
 ```
-Change it to **YOUR actual admin email address**.
+Replace `your-admin@yourdomain.com` with your actual Google Workspace admin email address.
 
 ### Step 6: Setup Claude Desktop
 
@@ -667,10 +668,10 @@ rm ~/workspace-compliance-audit/server.js
    - Navigate to **Security** → **API Controls** → **Domain-wide Delegation**
    - Verify your service account Client ID is listed with all required scopes
 
-3. **Verify the subject email in server.js:**
-   - Open `server.js` and find the `subject:` line (around line 35)
+3. **Verify the admin email in .env file:**
+   - Check `~/workspace-compliance-audit/.env` exists
+   - Must contain: `GOOGLE_WORKSPACE_ADMIN_EMAIL=admin@yourdomain.com`
    - Must be a valid Google Workspace admin email address
-   - Example: `subject: 'admin@yourdomain.com'`
 
 4. **Check the credentials file format:**
    ```bash
@@ -725,10 +726,10 @@ rm ~/workspace-compliance-audit/server.js
 **Cause:** Service account cannot authenticate with Google Workspace
 
 **Fixes:**
-- Make sure you changed the `subject` email in server.js to YOUR admin email
+- Make sure `.env` file contains `GOOGLE_WORKSPACE_ADMIN_EMAIL=your-admin@yourdomain.com`
 - Verify domain-wide delegation is set up correctly (see "Login Prompts" section above)
 - Check that all OAuth scopes were added exactly as specified
-- Verify the Admin SDK API is enabled in Google Cloud Console
+- Verify the Admin SDK API and Cloud Identity API are enabled in Google Cloud Console
 
 ### "API not enabled" error
 
@@ -738,8 +739,10 @@ rm ~/workspace-compliance-audit/server.js
 - Go to https://console.cloud.google.com
 - Select your project
 - Navigate to **APIs & Services** → **Library**
-- Search for "Admin SDK API" and enable it
-- May also need to enable "Google Drive API"
+- Search for and enable these APIs:
+  - "Admin SDK API" (required)
+  - "Google Drive API" (required for shared drive checks)
+  - "Cloud Identity API" (required for v2.0 Policy API features)
 
 ---
 
@@ -755,7 +758,7 @@ User: "Start a Google Workspace audit for valleytechpartners.com"
 
 Claude will:
 1. Ask which compliance frameworks you want to assess against
-2. Run all 19 audit checks organized into 5 phases
+2. Run all 26 audit checks organized into 5 phases
 3. Present findings after each phase with framework-specific control mappings
 4. Ask clarifying questions to gather organizational context
 5. Generate a comprehensive report with per-framework scoring
@@ -800,15 +803,18 @@ Claude:
 Let's begin. I'll run this in 5 phases with Q&A after each section...
 
 PHASE 1: ACCESS CONTROL CHECKS
-Running 6 checks...
+Running 9 checks...
 
 Results:
 - 2FA Status: 3 users without 2FA
+- 2FA Enforcement Method: Security keys allowed
 - Admin Roles: 2 super admins, 1 delegated admin
+- Super Admin Recovery: Disabled (good)
 - Groups: 1 group with external members
-- Session Settings: Manual verification required
-- External Sharing: Manual verification required
+- Session Settings: Retrieved from Policy API - 8hr max
+- External Sharing: Retrieved from Policy API - Internal only
 - API Access: Manual verification required
+- Less Secure Apps: Blocked (good)
 
 Questions:
 1. Are any of the 3 users without 2FA service accounts or other exceptions?
@@ -892,8 +898,9 @@ Would you like me to:
 ## Project Structure
 ```
 workspace-compliance-audit/
-├── server.js              # MCP server implementation (19 checks + report generator)
+├── server.js              # MCP server implementation (26 checks + report generator)
 ├── credentials.json       # Google service account credentials (gitignored)
+├── .env                   # Environment variables including admin email (gitignored)
 ├── README.md             # This file (setup and usage)
 ├── package.json          # Node.js dependencies
 ├── uninstall.sh          # Uninstaller script
@@ -968,17 +975,18 @@ workspace-compliance-audit/
 
 ## CMMC Control Mapping
 
-### Full Coverage (18 checks across 10 CMMC controls):
+### Full Coverage (26 checks across 12 CMMC controls):
 
 **Access Control (AC)**
-- **AC.L2-3.1.1**: Authorized Access Control (inactive accounts)
+- **AC.L2-3.1.1**: Authorized Access Control (inactive accounts, Meet safety)
 - **AC.L2-3.1.2**: Transaction & Function Control (API access)
-- **AC.L2-3.1.5**: Principle of Least Privilege (admin roles)
+- **AC.L2-3.1.3**: CUI Flow Control (calendar external sharing, chat restrictions)
+- **AC.L2-3.1.5**: Principle of Least Privilege (admin roles, super admin recovery)
 - **AC.L2-3.1.11**: Session Lock/Termination (session settings)
 - **AC.L2-3.1.20**: External Connections (sharing, groups, drives, email, calendar)
 
 **Identification and Authentication (IA)**
-- **IA.L2-3.5.3**: Multi-factor Authentication
+- **IA.L2-3.5.3**: Multi-factor Authentication (2FA status, enforcement method, less secure apps, advanced protection)
 - **IA.L2-3.5.7**: Password Complexity & Management
 
 **Audit and Accountability (AU)**
@@ -999,7 +1007,7 @@ workspace-compliance-audit/
 
 ### "Invalid grant" errors
 - Verify domain-wide delegation scopes are correct
-- Check that subject email in server.js is a valid admin
+- Check that `.env` file contains a valid admin email
 - Confirm service account's Unique ID matches Client ID in delegation
 
 ### Node module errors
