@@ -1,0 +1,15 @@
+{
+  "name": "workspace-compliance-audit",
+  "version": "2.0.0",
+  "type": "module",
+  "description": "Google Workspace Compliance Audit Tool - Multi-Framework Support",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.25.3",
+    "dotenv": "16.4.5",
+    "googleapis": "166.0.0"
+  }
+}
